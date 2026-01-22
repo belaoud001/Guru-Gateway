@@ -1,5 +1,8 @@
 ﻿using Asp.Versioning;
+using GuruGateway.Settings;
 using GuruGateway.Settings.Interfaces;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 
 namespace GuruGateway.Extensions;
 
@@ -13,7 +16,7 @@ public static class ServiceCollectionExtensions
         services.ConfigureCors();
         services.ConfigureLogging();
         services.ConfigureVersioning();
-        services.ConfigureAuthentication();
+        services.ConfigureAuthentication(configuration);
         services.ConfigureYarp(configuration);
         services.ConfigureSettings(configuration);
 
@@ -64,9 +67,51 @@ public static class ServiceCollectionExtensions
         services.AddLogging();
     }
 
-    private static void ConfigureAuthentication(this IServiceCollection services)
+    private static void ConfigureAuthentication(this IServiceCollection services, IConfiguration configuration)
     {
+        var authSettings = configuration.GetSection(AuthSettings.SectionName)
+                                                   .Get<AuthSettings>();
+
+        if (authSettings is null)
+        {
+            throw new InvalidOperationException("AuthSettings configuration is missing or invalid.");
+        }
+
+        services.AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+            }
+        )
+        .AddJwtBearer(
+            options =>
+            {
+                options.Authority = authSettings.Authority;
+                options.RequireHttpsMetadata = true;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuer = true,
+                    ValidateAudience = true,
+                    ValidateLifetime = true,
+                    ValidateIssuerSigningKey = true,
+                    ValidAudience = authSettings.Audience,
+                    ValidIssuers = authSettings.ValidIssuers,
+                    ClockSkew = TimeSpan.FromMinutes(1)
+                };
+
+                options.Events = new JwtBearerEvents
+                {
+                    OnAuthenticationFailed = context =>
+                    {
+                        if (context.Exception is SecurityTokenExpiredException)
+                            context.Response.Headers["Token-Expired"] = "true";
+
+                        return Task.CompletedTask;
+                    }
+                };
+            }
+        );
+
         services.AddAuthorization();
-        services.AddAuthentication();
     }
 }

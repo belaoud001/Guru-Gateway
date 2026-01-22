@@ -7,18 +7,18 @@ public static class WebApplicationExtensions
 {
     public static WebApplication ConfigureMiddlewarePipeline(this WebApplication app)
     {
-        app.UseHttpsRedirection();
-
         app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-        app.UseCors("CorsPolicy");
+        app.UseHttpsRedirection();
 
-        app.MapReverseProxy();
+        app.UseCors("CorsPolicy");
 
         app.UseRouting();
 
         app.UseAuthentication();
         app.UseAuthorization();
+
+        app.MapReverseProxy();
 
         return app;
     }
@@ -32,7 +32,7 @@ public static class WebApplicationExtensions
             app.MapOpenApi("/openapi/{documentName}.json");
             app.MapScalarApiReference(options =>
             {
-                options.WithTitle("GuruPR API")
+                options.WithTitle("Guru Gateway")
                        .WithTheme(ScalarTheme.Purple)
                        .WithOpenApiRoutePattern("/openapi/{documentName}.json")
                        .WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient);
